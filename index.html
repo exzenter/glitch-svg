@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG Glitch Effect Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            transition: background-color 0.3s;
+        }
+
+        /* Logo tile/frame */
+        #logo-tile {
+            position: relative;
+            width: 400px;
+            height: 400px;
+            border-radius: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            transition: background-color 0.3s;
+            overflow: hidden;
+        }
+
+        /* Glitch container - scan lines only apply here */
+        #glitch-container {
+            position: relative;
+            width: 80%;
+            height: 80%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Main glitch wrapper */
+        .glitch-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Base layer */
+        .glitch-layer {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .glitch-layer svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* RGB Split layers */
+        .glitch-layer.red {
+            mix-blend-mode: lighten;
+            opacity: 0;
+        }
+
+        .glitch-layer.red svg {
+            filter: url(#red-channel);
+        }
+
+        .glitch-layer.cyan {
+            mix-blend-mode: lighten;
+            opacity: 0;
+        }
+
+        .glitch-layer.cyan svg {
+            filter: url(#cyan-channel);
+        }
+
+        .glitch-layer.green {
+            mix-blend-mode: lighten;
+            opacity: 0;
+        }
+
+        .glitch-layer.green svg {
+            filter: url(#green-channel);
+        }
+
+        /* Slice layers container */
+        #slice-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .slice {
+            position: absolute;
+            width: 100%;
+            left: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .slice svg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Scan lines overlay - only on SVG */
+        #scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0;
+            border-radius: inherit;
+            overflow: hidden;
+        }
+
+        #scanlines::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent var(--scanline-size, 2px),
+                rgba(0, 0, 0, var(--scanline-opacity, 0.3)) var(--scanline-size, 2px),
+                rgba(0, 0, 0, var(--scanline-opacity, 0.3)) calc(var(--scanline-size, 2px) * 2)
+            );
+        }
+
+        #scanlines::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 200%;
+            background: linear-gradient(
+                to bottom,
+                transparent 0%,
+                rgba(255, 255, 255, 0.08) 50%,
+                transparent 100%
+            );
+            animation: scanline-flicker var(--scanline-speed, 8s) linear infinite;
+        }
+
+        @keyframes scanline-flicker {
+            0% { transform: translateY(-50%); }
+            100% { transform: translateY(0%); }
+        }
+
+        /* CRT flicker effect */
+        .crt-flicker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            background: rgba(18, 16, 16, 0);
+            animation: crt-flicker 0.15s infinite;
+            z-index: 99;
+        }
+
+        @keyframes crt-flicker {
+            0% { opacity: 0.27861; }
+            5% { opacity: 0.34769; }
+            10% { opacity: 0.23604; }
+            15% { opacity: 0.90626; }
+            20% { opacity: 0.18128; }
+            25% { opacity: 0.83891; }
+            30% { opacity: 0.65583; }
+            35% { opacity: 0.67807; }
+            40% { opacity: 0.26559; }
+            45% { opacity: 0.84693; }
+            50% { opacity: 0.96019; }
+            55% { opacity: 0.08594; }
+            60% { opacity: 0.20313; }
+            65% { opacity: 0.71988; }
+            70% { opacity: 0.53455; }
+            75% { opacity: 0.37288; }
+            80% { opacity: 0.71428; }
+            85% { opacity: 0.70419; }
+            90% { opacity: 0.7003; }
+            95% { opacity: 0.36108; }
+            100% { opacity: 0.24387; }
+        }
+
+        /* Noise overlay */
+        #noise-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 98;
+            border-radius: inherit;
+        }
+
+        /* Settings Menu */
+        #settings-menu {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 320px;
+            max-height: 90vh;
+            background: rgba(20, 20, 25, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            color: #fff;
+        }
+
+        #settings-menu.collapsed {
+            transform: translateX(calc(100% - 50px));
+        }
+
+        #settings-menu h3 {
+            margin: 0 0 15px 0;
+            color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #toggle-menu {
+            background: #ff0040;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        #toggle-menu:hover {
+            background: #cc0033;
+        }
+
+        .setting-group {
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .setting-group:last-child {
+            border-bottom: none;
+        }
+
+        .setting-group label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            color: #aaa;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .setting-group input[type="range"] {
+            width: 100%;
+            margin-bottom: 3px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            height: 5px;
+        }
+
+        .setting-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #ff0040;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .setting-group input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #ff0040;
+        }
+
+        .setting-group input[type="color"] {
+            width: 50px;
+            height: 28px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: transparent;
+        }
+
+        .setting-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            font-size: 10px;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+            min-height: 100px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #0f0;
+        }
+
+        .setting-group button {
+            width: 100%;
+            padding: 8px;
+            background: linear-gradient(135deg, #ff0040 0%, #ff00ff 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .setting-group button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(255, 0, 64, 0.4);
+        }
+
+        .setting-group button:active {
+            transform: translateY(0);
+        }
+
+        .value-display {
+            color: #ff0040;
+            font-weight: 600;
+            font-size: 11px;
+            font-family: monospace;
+        }
+
+        .section-title {
+            color: #ff0040;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 15px 0 8px 0;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #ff0040;
+        }
+
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .color-row label {
+            flex: 1;
+            margin-bottom: 0;
+        }
+
+        /* Scrollbar styling */
+        #settings-menu::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        #settings-menu::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        #settings-menu::-webkit-scrollbar-thumb {
+            background: #ff0040;
+            border-radius: 10px;
+        }
+
+        /* Hidden SVG for filters */
+        .svg-filters {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .hidden-settings {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- SVG Filters -->
+    <svg class="svg-filters">
+        <defs>
+            <filter id="red-channel">
+                <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+            </filter>
+            <filter id="cyan-channel">
+                <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+            </filter>
+            <filter id="blue-channel">
+                <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+            </filter>
+            <filter id="green-channel">
+                <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="logo-tile">
+        <div id="glitch-container">
+            <div class="glitch-wrapper" id="glitch-wrapper">
+                <!-- Base layer -->
+                <div class="glitch-layer base" id="base-layer">
+                    <svg id="main-svg" viewBox="0 0 80 80" fill="none">
+                        <ellipse cx="32" cy="40" rx="10" ry="14" fill="url(#grad6-1)" transform="rotate(-20 32 40)" style="mix-blend-mode: multiply;"></ellipse>
+                        <ellipse cx="48" cy="40" rx="10" ry="14" fill="url(#grad6-2)" transform="rotate(20 48 40)" style="mix-blend-mode: multiply;"></ellipse>
+                        <defs>
+                            <linearGradient id="grad6-1" x1="22" y1="26" x2="42" y2="54">
+                                <stop offset="0%" stop-color="#FF6B6B"></stop>
+                                <stop offset="100%" stop-color="#FFE66D"></stop>
+                            </linearGradient>
+                            <linearGradient id="grad6-2" x1="38" y1="26" x2="58" y2="54">
+                                <stop offset="0%" stop-color="#4ECDC4"></stop>
+                                <stop offset="100%" stop-color="#44A08D"></stop>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <!-- RGB channel layers -->
+                <div class="glitch-layer red" id="red-layer"></div>
+                <div class="glitch-layer cyan" id="cyan-layer"></div>
+                <div class="glitch-layer green" id="green-layer"></div>
+                <!-- Slice container -->
+                <div id="slice-container"></div>
+            </div>
+            <!-- Scan lines - only inside glitch container -->
+            <div id="scanlines"></div>
+            <div class="crt-flicker" id="crt-flicker"></div>
+            <canvas id="noise-overlay"></canvas>
+        </div>
+    </div>
+
+    <div id="settings-menu">
+        <h3>
+            Glitch FX
+            <button id="toggle-menu">−</button>
+        </h3>
+
+        <div class="section-title">Colors</div>
+
+        <div class="setting-group">
+            <div class="color-row">
+                <label>Background</label>
+                <input type="color" id="bg-color" value="#0a0a0a">
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="color-row">
+                <label>Tile Background</label>
+                <input type="color" id="tile-color" value="#1a1a2e">
+            </div>
+        </div>
+
+        <div class="section-title">Main Effect</div>
+
+        <div class="setting-group">
+            <label>
+                Enable Glitch
+                <input type="checkbox" id="enable-glitch" checked>
+            </label>
+        </div>
+
+        <div class="setting-group">
+            <label>
+                Glitch Intensity
+                <span class="value-display" id="intensity-value">50</span>
+            </label>
+            <input type="range" id="glitch-intensity" min="0" max="100" value="50">
+        </div>
+
+        <div class="setting-group">
+            <label>
+                Glitch Speed
+                <span class="value-display" id="speed-value">1.0</span>
+            </label>
+            <input type="range" id="glitch-speed" min="0.1" max="5" step="0.1" value="1.0">
+        </div>
+
+        <div class="section-title">RGB Split</div>
+
+        <div class="setting-group">
+            <label>
+                Enable RGB Split
+                <input type="checkbox" id="enable-rgb" checked>
+            </label>
+        </div>
+
+        <div class="setting-group rgb-settings">
+            <label>
+                RGB Offset X
+                <span class="value-display" id="rgb-x-value">8</span>px
+            </label>
+            <input type="range" id="rgb-offset-x" min="0" max="40" value="8">
+        </div>
+
+        <div class="setting-group rgb-settings">
+            <label>
+                RGB Offset Y
+                <span class="value-display" id="rgb-y-value">2</span>px
+            </label>
+            <input type="range" id="rgb-offset-y" min="0" max="20" value="2">
+        </div>
+
+        <div class="setting-group rgb-settings">
+            <label>
+                RGB Frequency
+                <span class="value-display" id="rgb-freq-value">50</span>%
+            </label>
+            <input type="range" id="rgb-frequency" min="10" max="100" value="50">
+        </div>
+
+        <div class="setting-group rgb-settings">
+            <label>
+                RGB Mode
+                <select id="rgb-mode" style="background: #333; color: #fff; border: none; padding: 4px 8px; border-radius: 4px;">
+                    <option value="red-cyan">Red / Cyan</option>
+                    <option value="red-blue">Red / Blue</option>
+                    <option value="all">R / G / B</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="section-title">Slice Effect</div>
+
+        <div class="setting-group">
+            <label>
+                Enable Slicing
+                <input type="checkbox" id="enable-slice" checked>
+            </label>
+        </div>
+
+        <div class="setting-group slice-settings">
+            <label>
+                Slice Count
+                <span class="value-display" id="slice-value">8</span>
+            </label>
+            <input type="range" id="slice-count" min="3" max="20" value="8">
+        </div>
+
+        <div class="setting-group slice-settings">
+            <label>
+                Slice Offset
+                <span class="value-display" id="slice-offset-value">25</span>px
+            </label>
+            <input type="range" id="slice-offset" min="5" max="80" value="25">
+        </div>
+
+        <div class="setting-group slice-settings">
+            <label>
+                Slice Frequency
+                <span class="value-display" id="slice-freq-value">30</span>%
+            </label>
+            <input type="range" id="slice-frequency" min="5" max="100" value="30">
+        </div>
+
+        <div class="section-title">Scan Lines</div>
+
+        <div class="setting-group">
+            <label>
+                Enable Scan Lines
+                <input type="checkbox" id="enable-scanlines">
+            </label>
+        </div>
+
+        <div class="setting-group scanline-settings hidden-settings">
+            <label>
+                Scan Line Opacity
+                <span class="value-display" id="scanline-opacity-value">30</span>%
+            </label>
+            <input type="range" id="scanline-opacity" min="0" max="100" value="30">
+        </div>
+
+        <div class="setting-group scanline-settings hidden-settings">
+            <label>
+                Scan Line Size
+                <span class="value-display" id="scanline-size-value">2</span>px
+            </label>
+            <input type="range" id="scanline-size" min="1" max="8" value="2">
+        </div>
+
+        <div class="setting-group scanline-settings hidden-settings">
+            <label>
+                Flicker Speed
+                <span class="value-display" id="scanline-speed-value">8</span>s
+            </label>
+            <input type="range" id="scanline-speed" min="1" max="20" value="8">
+        </div>
+
+        <div class="section-title">Extra Effects</div>
+
+        <div class="setting-group">
+            <label>
+                CRT Flicker
+                <input type="checkbox" id="enable-flicker">
+            </label>
+        </div>
+
+        <div class="setting-group">
+            <label>
+                Noise
+                <span class="value-display" id="noise-value">0</span>%
+            </label>
+            <input type="range" id="noise-amount" min="0" max="50" value="0">
+        </div>
+
+        <div class="section-title">Custom SVG</div>
+
+        <div class="setting-group">
+            <textarea id="svg-input" placeholder="Paste your SVG code here..."></textarea>
+            <button id="apply-svg" style="margin-top: 8px;">Apply SVG</button>
+            <button id="reset-svg" style="margin-top: 6px; background: linear-gradient(135deg, #333 0%, #555 100%);">Reset Default</button>
+        </div>
+
+        <div class="setting-group">
+            <button id="export-png">Download PNG</button>
+        </div>
+    </div>
+
+    <script>
+        // Elements
+        const logoTile = document.getElementById('logo-tile');
+        const glitchContainer = document.getElementById('glitch-container');
+        const glitchWrapper = document.getElementById('glitch-wrapper');
+        const baseLayer = document.getElementById('base-layer');
+        const redLayer = document.getElementById('red-layer');
+        const cyanLayer = document.getElementById('cyan-layer');
+        const greenLayer = document.getElementById('green-layer');
+        const sliceContainer = document.getElementById('slice-container');
+        const mainSvg = document.getElementById('main-svg');
+        const scanlines = document.getElementById('scanlines');
+        const crtFlicker = document.getElementById('crt-flicker');
+        const noiseCanvas = document.getElementById('noise-overlay');
+        const noiseCtx = noiseCanvas.getContext('2d');
+        const settingsMenu = document.getElementById('settings-menu');
+        const toggleMenu = document.getElementById('toggle-menu');
+
+        // Controls
+        const bgColor = document.getElementById('bg-color');
+        const tileColor = document.getElementById('tile-color');
+        const enableGlitch = document.getElementById('enable-glitch');
+        const glitchIntensity = document.getElementById('glitch-intensity');
+        const glitchSpeed = document.getElementById('glitch-speed');
+        const enableRgb = document.getElementById('enable-rgb');
+        const rgbOffsetX = document.getElementById('rgb-offset-x');
+        const rgbOffsetY = document.getElementById('rgb-offset-y');
+        const rgbFrequency = document.getElementById('rgb-frequency');
+        const rgbMode = document.getElementById('rgb-mode');
+        const enableSlice = document.getElementById('enable-slice');
+        const sliceCount = document.getElementById('slice-count');
+        const sliceOffset = document.getElementById('slice-offset');
+        const sliceFrequency = document.getElementById('slice-frequency');
+        const enableScanlines = document.getElementById('enable-scanlines');
+        const scanlineOpacity = document.getElementById('scanline-opacity');
+        const scanlineSize = document.getElementById('scanline-size');
+        const scanlineSpeed = document.getElementById('scanline-speed');
+        const enableFlicker = document.getElementById('enable-flicker');
+        const noiseAmount = document.getElementById('noise-amount');
+        const svgInput = document.getElementById('svg-input');
+        const applySvgBtn = document.getElementById('apply-svg');
+        const resetSvgBtn = document.getElementById('reset-svg');
+        const exportPngBtn = document.getElementById('export-png');
+
+        // Value displays
+        const intensityValue = document.getElementById('intensity-value');
+        const speedValue = document.getElementById('speed-value');
+        const rgbXValue = document.getElementById('rgb-x-value');
+        const rgbYValue = document.getElementById('rgb-y-value');
+        const rgbFreqValue = document.getElementById('rgb-freq-value');
+        const sliceValue = document.getElementById('slice-value');
+        const sliceOffsetValue = document.getElementById('slice-offset-value');
+        const sliceFreqValue = document.getElementById('slice-freq-value');
+        const scanlineOpacityValue = document.getElementById('scanline-opacity-value');
+        const scanlineSizeValue = document.getElementById('scanline-size-value');
+        const scanlineSpeedValue = document.getElementById('scanline-speed-value');
+        const noiseValue = document.getElementById('noise-value');
+
+        // Store original SVG
+        let originalSvgContent = mainSvg.outerHTML;
+        let currentSvgContent = mainSvg.outerHTML;
+
+        // Initialize colors
+        document.body.style.backgroundColor = bgColor.value;
+        logoTile.style.backgroundColor = tileColor.value;
+
+        // Initialize RGB layers
+        function initRgbLayers() {
+            const svg = baseLayer.querySelector('svg');
+            if (!svg) return;
+            
+            currentSvgContent = svg.outerHTML;
+            
+            redLayer.innerHTML = currentSvgContent;
+            cyanLayer.innerHTML = currentSvgContent;
+            greenLayer.innerHTML = currentSvgContent;
+        }
+
+        // Create slice elements
+        function createSlices() {
+            sliceContainer.innerHTML = '';
+            
+            if (!enableSlice.checked) return;
+            
+            const count = parseInt(sliceCount.value);
+            const containerHeight = glitchContainer.offsetHeight;
+            const sliceHeight = containerHeight / count;
+            
+            for (let i = 0; i < count; i++) {
+                const slice = document.createElement('div');
+                slice.className = 'slice';
+                slice.style.top = `${i * sliceHeight}px`;
+                slice.style.height = `${sliceHeight}px`;
+                slice.innerHTML = currentSvgContent;
+                
+                // Position the SVG inside slice
+                const svg = slice.querySelector('svg');
+                if (svg) {
+                    svg.style.top = `${-i * sliceHeight}px`;
+                    svg.style.height = `${containerHeight}px`;
+                }
+                
+                sliceContainer.appendChild(slice);
+            }
+        }
+
+        // Glitch state
+        let lastGlitchTime = 0;
+        let sliceOffsets = [];
+
+        // Apply glitch effect
+        function applyGlitch() {
+            if (!enableGlitch.checked) {
+                resetGlitch();
+                return;
+            }
+
+            const intensity = parseInt(glitchIntensity.value) / 100;
+            const speed = parseFloat(glitchSpeed.value);
+            const now = Date.now();
+            
+            // Glitch timing
+            const interval = 50 / speed;
+            if (now - lastGlitchTime < interval) return;
+            lastGlitchTime = now;
+            
+            const shouldGlitch = Math.random() < (0.15 * speed * intensity);
+            
+            if (shouldGlitch) {
+                // RGB Split
+                if (enableRgb.checked && Math.random() * 100 < parseInt(rgbFrequency.value)) {
+                    applyRgbSplit(intensity);
+                } else {
+                    hideRgbLayers();
+                }
+                
+                // Slice effect
+                if (enableSlice.checked && Math.random() * 100 < parseInt(sliceFrequency.value)) {
+                    applySliceEffect(intensity);
+                } else {
+                    resetSlices();
+                }
+                
+                // Base shake
+                const shakeX = (Math.random() - 0.5) * 8 * intensity;
+                const shakeY = (Math.random() - 0.5) * 4 * intensity;
+                baseLayer.style.transform = `translate(${shakeX}px, ${shakeY}px)`;
+                
+                // Occasional skew
+                if (Math.random() < 0.1 * intensity) {
+                    const skew = (Math.random() - 0.5) * 8 * intensity;
+                    baseLayer.style.transform += ` skewX(${skew}deg)`;
+                }
+            } else {
+                // Calm period
+                if (Math.random() < 0.3) {
+                    baseLayer.style.transform = 'none';
+                    hideRgbLayers();
+                    resetSlices();
+                }
+            }
+        }
+
+        function applyRgbSplit(intensity) {
+            const offsetX = parseInt(rgbOffsetX.value) * intensity;
+            const offsetY = parseInt(rgbOffsetY.value) * intensity;
+            const mode = rgbMode.value;
+            
+            const redX = (Math.random() - 0.3) * offsetX * 2;
+            const redY = (Math.random() - 0.5) * offsetY * 2;
+            const cyanX = -redX * 0.8 + (Math.random() - 0.5) * offsetX;
+            const cyanY = -redY * 0.8 + (Math.random() - 0.5) * offsetY;
+            
+            redLayer.style.opacity = '1';
+            redLayer.style.transform = `translate(${redX}px, ${redY}px)`;
+            
+            if (mode === 'all') {
+                const greenX = (Math.random() - 0.5) * offsetX;
+                const greenY = (Math.random() - 0.5) * offsetY;
+                
+                cyanLayer.style.opacity = '0';
+                greenLayer.style.opacity = '1';
+                greenLayer.style.transform = `translate(${greenX}px, ${greenY}px)`;
+                
+                // Use blue filter on cyan layer for RGB mode
+                const blueSvg = cyanLayer.querySelector('svg');
+                if (blueSvg) blueSvg.style.filter = 'url(#blue-channel)';
+                cyanLayer.style.opacity = '1';
+                cyanLayer.style.transform = `translate(${cyanX}px, ${cyanY}px)`;
+            } else {
+                greenLayer.style.opacity = '0';
+                cyanLayer.style.opacity = '1';
+                cyanLayer.style.transform = `translate(${cyanX}px, ${cyanY}px)`;
+                
+                // Reset to cyan filter
+                const cyanSvg = cyanLayer.querySelector('svg');
+                if (cyanSvg) cyanSvg.style.filter = mode === 'red-blue' ? 'url(#blue-channel)' : 'url(#cyan-channel)';
+            }
+        }
+
+        function hideRgbLayers() {
+            redLayer.style.opacity = '0';
+            cyanLayer.style.opacity = '0';
+            greenLayer.style.opacity = '0';
+        }
+
+        function applySliceEffect(intensity) {
+            const slices = sliceContainer.querySelectorAll('.slice');
+            const maxOffset = parseInt(sliceOffset.value) * intensity;
+            
+            slices.forEach((slice, i) => {
+                if (Math.random() < 0.5) {
+                    const offset = (Math.random() - 0.5) * maxOffset * 2;
+                    slice.style.transform = `translateX(${offset}px)`;
+                    
+                    // Occasionally add RGB tint to slice
+                    if (Math.random() < 0.3) {
+                        const svg = slice.querySelector('svg');
+                        if (svg) {
+                            const filters = ['url(#red-channel)', 'url(#cyan-channel)', 'url(#blue-channel)'];
+                            svg.style.filter = filters[Math.floor(Math.random() * filters.length)];
+                        }
+                    }
+                } else {
+                    slice.style.transform = 'none';
+                    const svg = slice.querySelector('svg');
+                    if (svg) svg.style.filter = 'none';
+                }
+            });
+        }
+
+        function resetSlices() {
+            const slices = sliceContainer.querySelectorAll('.slice');
+            slices.forEach(slice => {
+                slice.style.transform = 'none';
+                const svg = slice.querySelector('svg');
+                if (svg) svg.style.filter = 'none';
+            });
+        }
+
+        function resetGlitch() {
+            baseLayer.style.transform = 'none';
+            hideRgbLayers();
+            resetSlices();
+        }
+
+        // Update scan lines
+        function updateScanlines() {
+            const show = enableScanlines.checked;
+            scanlines.style.opacity = show ? '1' : '0';
+            
+            if (show) {
+                scanlines.style.setProperty('--scanline-opacity', (parseInt(scanlineOpacity.value) / 100).toString());
+                scanlines.style.setProperty('--scanline-size', scanlineSize.value + 'px');
+                scanlines.style.setProperty('--scanline-speed', scanlineSpeed.value + 's');
+            }
+            
+            document.querySelectorAll('.scanline-settings').forEach(el => {
+                el.classList.toggle('hidden-settings', !show);
+            });
+        }
+
+        // Update RGB settings visibility
+        function updateRgbSettings() {
+            document.querySelectorAll('.rgb-settings').forEach(el => {
+                el.style.display = enableRgb.checked ? 'block' : 'none';
+            });
+        }
+
+        // Update slice settings visibility
+        function updateSliceSettings() {
+            document.querySelectorAll('.slice-settings').forEach(el => {
+                el.style.display = enableSlice.checked ? 'block' : 'none';
+            });
+            createSlices();
+        }
+
+        // Update CRT flicker
+        function updateFlicker() {
+            crtFlicker.style.opacity = enableFlicker.checked ? '0.03' : '0';
+        }
+
+        // Generate noise
+        function generateNoise() {
+            const amount = parseInt(noiseAmount.value);
+            noiseCanvas.width = glitchContainer.offsetWidth;
+            noiseCanvas.height = glitchContainer.offsetHeight;
+            
+            if (amount === 0) {
+                noiseCanvas.style.opacity = '0';
+                return;
+            }
+            
+            noiseCanvas.style.opacity = (amount / 100).toString();
+            noiseCanvas.style.mixBlendMode = 'overlay';
+            
+            const imageData = noiseCtx.createImageData(noiseCanvas.width, noiseCanvas.height);
+            const data = imageData.data;
+            
+            for (let i = 0; i < data.length; i += 4) {
+                const value = Math.random() * 255;
+                data[i] = value;
+                data[i + 1] = value;
+                data[i + 2] = value;
+                data[i + 3] = 255;
+            }
+            
+            noiseCtx.putImageData(imageData, 0, 0);
+        }
+
+        // Update value displays
+        function updateDisplays() {
+            intensityValue.textContent = glitchIntensity.value;
+            speedValue.textContent = parseFloat(glitchSpeed.value).toFixed(1);
+            rgbXValue.textContent = rgbOffsetX.value;
+            rgbYValue.textContent = rgbOffsetY.value;
+            rgbFreqValue.textContent = rgbFrequency.value;
+            sliceValue.textContent = sliceCount.value;
+            sliceOffsetValue.textContent = sliceOffset.value;
+            sliceFreqValue.textContent = sliceFrequency.value;
+            scanlineOpacityValue.textContent = scanlineOpacity.value;
+            scanlineSizeValue.textContent = scanlineSize.value;
+            scanlineSpeedValue.textContent = scanlineSpeed.value;
+            noiseValue.textContent = noiseAmount.value;
+        }
+
+        // Animation loop
+        function animate() {
+            applyGlitch();
+            
+            if (parseInt(noiseAmount.value) > 0) {
+                generateNoise();
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        // Event listeners
+        bgColor.addEventListener('input', () => {
+            document.body.style.backgroundColor = bgColor.value;
+        });
+
+        tileColor.addEventListener('input', () => {
+            logoTile.style.backgroundColor = tileColor.value;
+        });
+
+        [glitchIntensity, glitchSpeed, rgbOffsetX, rgbOffsetY, rgbFrequency,
+         sliceCount, sliceOffset, sliceFrequency, scanlineOpacity, scanlineSize, 
+         scanlineSpeed, noiseAmount].forEach(el => {
+            el.addEventListener('input', updateDisplays);
+        });
+
+        sliceCount.addEventListener('input', createSlices);
+
+        enableRgb.addEventListener('change', updateRgbSettings);
+        enableSlice.addEventListener('change', updateSliceSettings);
+        enableScanlines.addEventListener('change', updateScanlines);
+        [scanlineOpacity, scanlineSize, scanlineSpeed].forEach(el => {
+            el.addEventListener('input', updateScanlines);
+        });
+        enableFlicker.addEventListener('change', updateFlicker);
+
+        toggleMenu.addEventListener('click', () => {
+            settingsMenu.classList.toggle('collapsed');
+            toggleMenu.textContent = settingsMenu.classList.contains('collapsed') ? '+' : '−';
+        });
+
+        applySvgBtn.addEventListener('click', () => {
+            const newSvg = svgInput.value.trim();
+            if (newSvg) {
+                try {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(newSvg, 'image/svg+xml');
+                    const svgElement = doc.documentElement;
+                    
+                    if (svgElement.tagName === 'svg') {
+                        baseLayer.innerHTML = '';
+                        const importedSvg = document.importNode(svgElement, true);
+                        importedSvg.id = 'main-svg';
+                        baseLayer.appendChild(importedSvg);
+                        initRgbLayers();
+                        createSlices();
+                    } else {
+                        alert('Invalid SVG code.');
+                    }
+                } catch (error) {
+                    alert('Error parsing SVG: ' + error.message);
+                }
+            }
+        });
+
+        resetSvgBtn.addEventListener('click', () => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(originalSvgContent, 'image/svg+xml');
+            baseLayer.innerHTML = '';
+            const importedSvg = document.importNode(doc.documentElement, true);
+            importedSvg.id = 'main-svg';
+            baseLayer.appendChild(importedSvg);
+            initRgbLayers();
+            createSlices();
+            svgInput.value = '';
+        });
+
+        exportPngBtn.addEventListener('click', () => {
+            const wasGlitching = enableGlitch.checked;
+            enableGlitch.checked = false;
+            resetGlitch();
+            
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 800;
+            canvas.height = 800;
+            
+            const svgData = new XMLSerializer().serializeToString(baseLayer.querySelector('svg'));
+            const img = new Image();
+            
+            img.onload = () => {
+                ctx.fillStyle = tileColor.value;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 80, 80, 640, 640);
+                
+                canvas.toBlob(blob => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'glitch-logo.png';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    enableGlitch.checked = wasGlitching;
+                });
+            };
+            
+            img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+        });
+
+        // Initialize
+        initRgbLayers();
+        createSlices();
+        updateDisplays();
+        updateRgbSettings();
+        updateSliceSettings();
+        updateScanlines();
+        updateFlicker();
+        generateNoise();
+        animate();
+    </script>
+</body>
+</html>
